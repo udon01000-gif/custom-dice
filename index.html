@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#263b65">
+  <meta name="description" content="面数と各出目の確率を自由に設定できるカスタムサイコロ">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>Custom Dice</title>
+  <style>
+    :root { color-scheme: light; --navy:#263b65; --green:#176342; --ink:#172033; --muted:#687386; --line:#dce2eb; --paper:#f4f6fa; }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif; }
+    main { width:min(760px,100%); margin:0 auto; padding:24px 16px 48px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:20px; }
+    h1 { font-size:25px; margin:0; letter-spacing:.02em }
+    .sub { color:var(--muted); font-size:13px; margin-top:4px }
+    .card { background:white; border:1px solid var(--line); border-radius:18px; padding:18px; margin:14px 0; box-shadow:0 4px 16px #1d2d4610; }
+    .section-title { font-size:16px; font-weight:750; margin:0 0 14px; }
+    .face-row { display:flex; align-items:center; gap:12px; }
+    .face-value { min-width:76px; text-align:center; font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; }
+    input[type=range] { width:100%; accent-color:var(--navy); }
+    button { border:0; border-radius:12px; padding:11px 15px; font:inherit; font-weight:700; cursor:pointer; }
+    button:disabled { opacity:.4; cursor:not-allowed }
+    .secondary { background:#edf1f7; color:#263b65; }
+    .primary { background:var(--navy); color:white; width:100%; font-size:18px; padding:15px; }
+    .small { padding:8px 12px; }
+    .prob-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 14px; }
+    .prob-item { display:flex; align-items:center; gap:8px; min-width:0; }
+    .prob-item label { width:48px; flex-shrink:0; font-weight:700; }
+    .prob-item input { width:100%; min-width:0; border:1px solid var(--line); border-radius:9px; padding:10px 8px; font:inherit; text-align:right; }
+    .percent { color:var(--muted); }
+    .summary { display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid var(--line); margin-top:16px; padding-top:14px; }
+    .sum { font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; }
+    .ok { color:#16804c } .bad { color:#c0392b }
+    .notice { font-size:13px; color:var(--muted); line-height:1.6; margin:10px 0 0; }
+    .result { min-height:170px; border-radius:18px; padding:22px; display:flex; flex-direction:column; justify-content:center; align-items:center; color:white; transition:background-color .12s ease; background:var(--navy); }
+    .result.green { background:var(--green); }
+    .result .tag { font-size:14px; opacity:.9; font-weight:700; }
+    .result .number { font-size:76px; line-height:1.15; font-weight:850; font-variant-numeric:tabular-nums; }
+    .result .detail { font-size:13px; opacity:.9; }
+    .status { font-size:13px; color:var(--muted); min-height:20px; margin-top:10px; }
+    .history-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .history { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; }
+    .chip { background:#edf1f7; border-radius:10px; padding:7px 10px; font-weight:700; font-variant-numeric:tabular-nums; }
+    .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+    .stat { background:#f4f6fa; border-radius:12px; padding:10px; text-align:center; }
+    .stat b { display:block; font-size:20px; font-variant-numeric:tabular-nums; }
+    .stat span { color:var(--muted); font-size:12px; }
+    .bar-row { display:grid; grid-template-columns:40px 1fr 72px; gap:8px; align-items:center; margin:9px 0; font-size:13px; }
+    .bar { height:9px; background:#edf1f7; border-radius:99px; overflow:hidden; }
+    .bar > i { display:block; height:100%; background:#7188b7; border-radius:99px; }
+    .footer { text-align:center; color:var(--muted); font-size:12px; margin-top:24px; }
+    @media(max-width:520px) { main{padding:18px 12px 36px} .card{padding:15px} .prob-list{grid-template-columns:1fr} h1{font-size:22px} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>🎲 Custom Dice</h1><div class="sub">確率を自由に設定できるサイコロ</div></div>
+    <button class="secondary small" id="resetAll" type="button">初期化</button>
+  </header>
+
+  <section class="card">
+    <h2 class="section-title">① 面数</h2>
+    <div class="face-row">
+      <button class="secondary" id="minus" aria-label="面数を減らす">−</button>
+      <input id="faces" type="range" min="1" max="18" value="6">
+      <button class="secondary" id="plus" aria-label="面数を増やす">＋</button>
+      <div class="face-value"><span id="faceCount">6</span>面</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">② 各出目の確率</h2>
+    <div class="prob-list" id="probList"></div>
+    <div class="summary"><span>確率合計</span><span class="sum" id="sum">0.00%</span></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="secondary small" id="equal" type="button">均等確率にする</button>
+      <button class="secondary small" id="clear" type="button">全て0にする</button>
+    </div>
+    <p class="notice">合計がちょうど100%のときだけ抽選できます。0%の出目は出ません。小数点以下も入力できます。</p>
+  </section>
+
+  <section class="card">
+    <h2 class="section-title">③ サイコロ</h2>
+    <div class="result" id="result" aria-live="polite">
+      <div class="tag" id="resultTag">抽選前</div>
+      <div class="number" id="resultNumber">－</div>
+      <div class="detail" id="resultDetail">確率を設定して「振る」を押してください</div>
+    </div>
+    <div class="status" id="status" role="status">まだ抽選していません。</div>
+    <button class="primary" id="roll" type="button" disabled>🎲 振る</button>
+  </section>
+
+  <section class="card">
+    <div class="history-head">
+      <h2 class="section-title" style="margin:0">④ 履歴・統計</h2>
+      <button class="secondary small" id="clearHistory" type="button">履歴消去</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="totalRolls">0</b><span>試行回数</span></div>
+      <div class="stat"><b id="lastRoll">－</b><span>直近の出目</span></div>
+      <div class="stat"><b id="uniqueRolls">0</b><span>出た目の種類</span></div>
+    </div>
+    <div class="history" id="history"><span class="notice">まだ履歴はありません。</span></div>
+    <h3 style="font-size:14px;margin:20px 0 8px">出目ごとの実績</h3>
+    <div id="statistics"></div>
+  </section>
+  <div class="footer">設定と履歴はこの端末のブラウザに保存されます。</div>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KEY = "customDiceV1";
+  let faces = 6, probabilities = Array(18).fill(0), history = [], lastResult = null, rollCount = 0, colorFlip = false;
+  probabilities[0]=100/6; probabilities[1]=100/6; probabilities[2]=100/6;
+  probabilities[3]=100/6; probabilities[4]=100/6; probabilities[5]=100/6;
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({faces,probabilities,history,lastResult,rollCount,colorFlip})); } catch(e) {}
+  }
+  function load() {
+    try {
+      const d=JSON.parse(localStorage.getItem(KEY)||"null");
+      if(!d) return;
+      if(Number.isInteger(d.faces)&&d.faces>=1&&d.faces<=18) faces=d.faces;
+      if(Array.isArray(d.probabilities)&&d.probabilities.length===18) probabilities=d.probabilities.map(x=>Number(x)||0);
+      if(Array.isArray(d.history)) history=d.history.filter(x=>Number.isInteger(x)&&x>=1&&x<=18).slice(-100);
+      lastResult=Number.isInteger(d.lastResult)?d.lastResult:null;
+      rollCount=Number.isInteger(d.rollCount)?d.rollCount:history.length;
+      colorFlip=!!d.colorFlip;
+    } catch(e) {}
+  }
+  function sum() { return probabilities.slice(0,faces).reduce((a,b)=>a+(Number(b)||0),0); }
+  function valid() { return Math.abs(sum()-100)<0.000001 && probabilities.slice(0,faces).every(x=>Number.isFinite(x)&&x>=0); }
+  function renderInputs() {
+    $("faces").value=faces; $("faceCount").textContent=faces;
+    $("probList").innerHTML="";
+    for(let i=0;i<faces;i++){
+      const wrap=document.createElement("div"); wrap.className="prob-item";
+      const label=document.createElement("label"); label.htmlFor="p"+i; label.textContent=(i+1)+"の目";
+      const input=document.createElement("input"); input.id="p"+i; input.type="number"; input.min="0"; input.max="100"; input.step="any"; input.inputMode="decimal"; input.placeholder="0〜100"; input.value=probabilities[i]===0?"":String(Number(probabilities[i].toFixed(6)));
+      input.addEventListener("input",()=>{ probabilities[i]=input.value.trim()===""?0:Number(input.value); update(); save(); });
+      const pct=document.createElement("span"); pct.className="percent"; pct.textContent="%";
+      wrap.append(label,input,pct); $("probList").append(wrap);
+    }
+    update();
+  }
+  function update() {
+    const s=sum(); $("sum").textContent=(Number.isFinite(s)?s:0).toFixed(2)+"%";
+    $("sum").className="sum "+(valid()?"ok":"bad");
+    $("roll").disabled=!valid();
+    $("status").textContent=valid()?"確率設定OK。抽選できます。":(s<100?"合計が100%に足りません。":"合計が100%を超えています。");
+    renderStats();
+  }
+  function renderStats() {
+    $("totalRolls").textContent=rollCount;
+    $("lastRoll").textContent=lastResult===null?"－":lastResult;
+    $("uniqueRolls").textContent=new Set(history).size;
+    $("history").innerHTML="";
+    if(!history.length){$("history").innerHTML='<span class="notice">まだ履歴はありません。</span>';}
+    else history.slice().reverse().forEach((v,i)=>{const c=document.createElement("span");c.className="chip";c.textContent="#"+(history.length-i)+"："+v; $("history").append(c);});
+    $("statistics").innerHTML="";
+    for(let i=0;i<faces;i++){
+      const count=history.filter(x=>x===i+1).length;
+      const actual=rollCount?count/rollCount*100:0;
+      const row=document.createElement("div");row.className="bar-row";
+      const name=document.createElement("b");name.textContent=(i+1)+"の目";
+      const bar=document.createElement("div");bar.className="bar";
+      const fill=document.createElement("i");fill.style.width=Math.min(actual,100)+"%";bar.append(fill);
+      const val=document.createElement("span");val.textContent=count+"回 / "+actual.toFixed(1)+"%";
+      row.append(name,bar,val);$("statistics").append(row);
+    }
+  }
+  $("faces").addEventListener("input",e=>{faces=Number(e.target.value);renderInputs();save();});
+  $("minus").addEventListener("click",()=>{faces=Math.max(1,faces-1);renderInputs();save();});
+  $("plus").addEventListener("click",()=>{faces=Math.min(18,faces+1);renderInputs();save();});
+  $("equal").addEventListener("click",()=>{const each=100/faces;for(let i=0;i<18;i++)probabilities[i]=i<faces?each:0;renderInputs();save();});
+  $("clear").addEventListener("click",()=>{for(let i=0;i<18;i++)probabilities[i]=0;renderInputs();save();});
+  $("roll").addEventListener("click",()=>{
+    if(!valid()) return;
+    let r=Math.random()*100, chosen=faces;
+    for(let i=0;i<faces;i++){r-=probabilities[i];if(r<0){chosen=i+1;break;}}
+    lastResult=chosen; rollCount++; history.push(chosen); if(history.length>100)history.shift();
+    colorFlip=!colorFlip;
+    $("result").classList.toggle("green",colorFlip);
+    $("resultTag").textContent="抽選完了";
+    $("resultNumber").textContent=chosen;
+    $("resultDetail").textContent="今回の出目："+chosen;
+    $("status").textContent="抽選 "+rollCount+" 回目";
+    renderStats();save();
+  });
+  $("clearHistory").addEventListener("click",()=>{history=[];rollCount=0;lastResult=null;$("result").classList.remove("green");$("resultTag").textContent="抽選前";$("resultNumber").textContent="－";$("resultDetail").textContent="履歴を消去しました";renderStats();save();});
+  $("resetAll").addEventListener("click",()=>{if(!confirm("面数・確率・履歴を初期状態に戻しますか？"))return;faces=6;probabilities=Array(18).fill(0);for(let i=0;i<6;i++)probabilities[i]=100/6;history=[];lastResult=null;rollCount=0;colorFlip=false;$("result").classList.remove("green");$("resultTag").textContent="抽選前";$("resultNumber").textContent="－";$("resultDetail").textContent="確率を設定して「振る」を押してください";renderInputs();renderStats();save();});
+  load();renderInputs();
+  if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
